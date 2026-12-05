@@ -25,7 +25,7 @@ const Welcome = () => {
           // console.error("❌ Invalid decoded user format:", decoded);
           navigate("/");
         }
-      } catch (err) {
+      } catch {
         // console.error("❌ JWT decoding failed:", err);
         navigate("/");
       }

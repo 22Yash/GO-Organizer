@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { generatePdfReport } from "../utils/generatePdfReport";
+import { isDemo, getCurrentUser } from "../demo/demoMode";
+import { demoActivities, demoScanResult } from "../demo/sampleData";
 
 const ScanReport = () => {
   const [loading, setLoading] = useState(false);
@@ -25,11 +27,17 @@ const ScanReport = () => {
   const { repo } = state || {};
   const navigate = useNavigate();
 
-  const user = JSON.parse(localStorage.getItem('user'));
-  const token = localStorage.getItem('token');
+  const demo = isDemo();
+  const user = getCurrentUser();
+  const token = demo ? null : localStorage.getItem('token');
   const userId = user?.userId;
 
   useEffect(() => {
+    if (demo) {
+      setHistory(demoActivities);
+      return;
+    }
+
     if (userId) {
       fetch(`${import.meta.env.VITE_API_URL}/api/dashboard/${userId}`)
         .then((res) => res.json())
@@ -38,7 +46,7 @@ const ScanReport = () => {
         })
         .catch((err) => console.error("⚠️ Failed to load history:", err));
     }
-  }, [userId]);
+  }, [demo, userId]);
 
   const scanSteps = [
     { label: "Cloning repository", percent: 25 },
@@ -59,6 +67,20 @@ const ScanReport = () => {
     setLoading(true);
     setScanProgress(0);
     setCurrentStep('');
+
+    if (demo) {
+      try {
+        await Promise.all([
+          simulateScanProgress(),
+          new Promise((resolve) => setTimeout(resolve, 3000)),
+        ]);
+        setScanResult(demoScanResult);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     try {
       simulateScanProgress(); // Run in parallel
 
@@ -106,6 +128,7 @@ const ScanReport = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const scanCategories = [
@@ -162,25 +185,36 @@ const ScanReport = () => {
 
         {/* Scan Controls */}
         <div className="bg-white rounded-xl shadow-sm border p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-lg font-semibold text-gray-900">Cleanup Scan</h3>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-3">
               {scanResult && (
-                <button
-                  onClick={() =>
-                    generatePdfReport({
-                      repoName: repo.name,
-                      scanType: "Full Scan",
-                      issuesFound: scanResult.unusedFiles?.length || 0,
-                      issues: scanResult.unusedFiles,
-                      createdAt: new Date().toISOString(),
-                    })
-                  }
-                  className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 flex items-center gap-2"
-                >
-                  <Download className="w-4 h-4" />
-                  Download Report
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={downloadReport}
+                    className="px-4 py-2 bg-gray-800 text-white rounded hover:bg-gray-900 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    Export JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      generatePdfReport({
+                        repoName: repo.name,
+                        scanType: "Full Scan",
+                        issuesFound: scanResult.issues?.length || 0,
+                        issues: scanResult.issues || [],
+                        createdAt: new Date().toISOString(),
+                      })
+                    }
+                    className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    Download Report
+                  </button>
+                </>
               )}
               <button
                 onClick={handleStartScan}
@@ -249,7 +283,12 @@ const ScanReport = () => {
                     <li key={index}>
                       {typeof item === 'string'
                         ? item
-                        : item.file + (item.description ? ` — ${item.description}` : '')}
+                        : item.file +
+                          (item.description
+                            ? ` — ${item.description}`
+                            : item.unusedImports?.length
+                              ? ` — Unused: ${item.unusedImports.join(', ')}`
+                              : '')}
                     </li>
                   ))}
                 </ul>

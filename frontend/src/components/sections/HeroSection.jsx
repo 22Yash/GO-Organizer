@@ -1,6 +1,14 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { startDemo } from '../../demo/demoMode';
 
 const HeroSection = () => {
+  const navigate = useNavigate();
+
+  const handleWatchDemo = () => {
+    startDemo();
+    navigate('/dashboard');
+  };
   return (
     <section className="pt-24 pb-20 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
@@ -17,10 +25,18 @@ const HeroSection = () => {
           </p>
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-12">
-            <button className="bg-green-500 hover:bg-green-600 text-white px-8 py-4 rounded-lg font-semibold text-lg transition-all transform hover:scale-105 animate-glow">
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="bg-green-500 hover:bg-green-600 text-white px-8 py-4 rounded-lg font-semibold text-lg transition-all transform hover:scale-105 animate-glow cursor-pointer"
+            >
               🚀 Start Cleaning Now - Free
             </button>
-            <button className="border-2 border-gray-300 dark:border-gray-600 hover:border-green-500 px-8 py-4 rounded-lg font-semibold text-lg transition-colors">
+            <button
+              type="button"
+              onClick={handleWatchDemo}
+              className="border-2 border-gray-300 dark:border-gray-600 hover:border-green-500 px-8 py-4 rounded-lg font-semibold text-lg transition-colors cursor-pointer"
+            >
               📺 Watch Demo
             </button>
           </div>

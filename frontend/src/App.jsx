@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
 
 import "./App.css";
 
@@ -11,11 +11,25 @@ import ScanReport from './pages/ScanReport';
 import RepoReportsPage from './pages/RepoReportsPage';
 import ScanDetails from './components/ScanDetails';
 import AllRepositories from './pages/AllRepositories';
+import DemoBanner from './components/common/DemoBanner';
+import { startDemo } from './demo/demoMode';
 
 function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("demo") === "1") {
+      startDemo();
+      navigate("/dashboard", { replace: true });
+    }
+  }, [location.search, navigate]);
+
   return (
     <>
       <div className="h-full w-full">
+        <DemoBanner />
         <Routes>
           <Route path="/" element={<LandingPage/>}/>
           <Route path="/login" element={<LoginPage/>}/>

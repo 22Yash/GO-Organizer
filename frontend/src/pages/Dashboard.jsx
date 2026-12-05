@@ -11,6 +11,8 @@ import {
   LogOut,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { isDemo, exitDemo, getCurrentUser } from "../demo/demoMode";
+import { demoDashboard, demoRepos } from "../demo/sampleData";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -21,19 +23,31 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const dropdownRef = useRef(null);
 
-  const token = localStorage.getItem("token");
+  const demo = isDemo();
+  const token = demo ? null : localStorage.getItem("token");
   let userId = null;
-  let user = null;
+  const user = getCurrentUser();
 
-  if (token) {
-    const decoded = jwtDecode(token);
-    userId = decoded.userId;
+  if (!demo && token) {
+    try {
+      const decoded = jwtDecode(token);
+      userId = decoded.userId;
+    } catch {
+      userId = null;
+    }
+  } else if (demo) {
+    userId = user?.userId || "demo-user";
   }
 
-  user = JSON.parse(localStorage.getItem("user"));
   const username = user?.githubUsername;
 
   useEffect(() => {
+    if (demo) {
+      setDashboardData(demoDashboard);
+      setLoading(false);
+      return;
+    }
+
     if (!token || !userId) {
       navigate("/");
       return;
@@ -54,7 +68,7 @@ const Dashboard = () => {
     };
 
     fetchDashboardData();
-  }, [navigate, token, userId]);
+  }, [demo, navigate, token, userId]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -68,6 +82,12 @@ const Dashboard = () => {
   }, []);
 
   const fetchRepositories = async () => {
+    if (demo) {
+      setRepos(demoRepos);
+      setShowDropdown(true);
+      return;
+    }
+
     if (!token || !user) {
       console.error("User not logged in");
       return;
@@ -89,6 +109,11 @@ const Dashboard = () => {
   };
 
   const handleLogout = () => {
+    if (demo) {
+      exitDemo();
+      navigate("/login");
+      return;
+    }
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     navigate("/");
@@ -348,9 +373,13 @@ const Dashboard = () => {
                     </div>
                   )}
 
-                  <button className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/repositories')}
+                    className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2"
+                  >
                     <FileText className="w-4 h-4" />
-                    <span onClick={() => navigate('/repositories')}>View Reports</span>
+                    <span>View Reports</span>
                   </button>
                 </div>
               </div>

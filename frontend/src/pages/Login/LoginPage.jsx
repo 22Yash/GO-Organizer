@@ -1,11 +1,19 @@
 // src/pages/LoginPage.jsx
 
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import GitHubLoginButton from "../Github Button/GitHubLoginButton";
+import { startDemo } from "../../demo/demoMode";
 import "./LoginPage.css";
 
 const LoginPage = () => {
   const [accepted, setAccepted] = useState(false);
+  const navigate = useNavigate();
+
+  const handleTryDemo = () => {
+    startDemo();
+    navigate("/dashboard");
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
@@ -87,7 +95,11 @@ const LoginPage = () => {
             </div>
 
             {/* Demo Account Button */}
-            <button className="w-full py-3 px-4 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-lg transition-colors duration-200">
+            <button
+              type="button"
+              onClick={handleTryDemo}
+              className="w-full py-3 px-4 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-lg transition-colors duration-200 cursor-pointer"
+            >
               Try Demo Account
             </button>
           </div>

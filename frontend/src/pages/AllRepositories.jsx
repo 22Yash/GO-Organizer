@@ -1,15 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Download , ArrowLeft } from 'lucide-react';
 import { generatePdfReport } from '../utils/generatePdfReport';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { isDemo, getCurrentUser } from '../demo/demoMode';
+import { demoActivities } from '../demo/sampleData';
 
 const AllRepositories = () => {
   const [reports, setReports] = useState([]);
-  const user = JSON.parse(localStorage.getItem('user'));
+  const demo = isDemo();
+  const user = getCurrentUser();
   const userId = user?.userId;
   const navigate = useNavigate();
 
   useEffect(() => {
+    if (demo) {
+      setReports(demoActivities);
+      return;
+    }
+
     const fetchReports = async () => {
       try {
         const res = await fetch(`${import.meta.env.VITE_API_URL}/api/reports/user-repos/${userId}`);
@@ -21,7 +29,7 @@ const AllRepositories = () => {
     };
 
     if (userId) fetchReports();
-  }, [userId]);
+  }, [demo, userId]);
 
   return (
     <div className="p-6">

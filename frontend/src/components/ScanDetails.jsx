@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Light as SyntaxHighlighter } from "react-syntax-highlighter";
 import js from "react-syntax-highlighter/dist/esm/languages/hljs/javascript";
 import { docco } from "react-syntax-highlighter/dist/esm/styles/hljs";
+import { isDemo } from "../demo/demoMode";
+import { demoFilePreviews, demoScanResult } from "../demo/sampleData";
 
 SyntaxHighlighter.registerLanguage("javascript", js);
 
@@ -12,8 +14,19 @@ const ScanDetails = () => {
   const [fileContent, setFileContent] = useState("");
   const [impact, setImpact] = useState([]);
 
+  const demo = isDemo();
+
   const handleSelectFile = async (filePath) => {
     setSelectedFile(filePath);
+
+    if (demo) {
+      setFileContent(
+        demoFilePreviews[filePath] ||
+          `// Demo preview for ${filePath}\n// Sample static analysis artifact (no backend call made).`
+      );
+      setImpact([]);
+      return;
+    }
 
     try {
       const previewRes = await fetch(`/api/file/preview?path=${encodeURIComponent(filePath)}`);
@@ -28,7 +41,9 @@ const ScanDetails = () => {
     }
   };
 
-  const files = state?.files || [];
+  const files =
+    state?.files ||
+    (demo ? demoScanResult.issues.map((issue) => issue.file) : []);
 
   return (
     <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
