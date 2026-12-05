@@ -4,8 +4,9 @@ const {
   getFilePreview,
   getImpactAnalysis,
 } = require("../controllers/fileController");
+const { requireAuth } = require("../middleware/auth");
 
-router.get("/preview", getFilePreview);
-router.get("/impact", getImpactAnalysis);
+router.get("/preview", requireAuth, getFilePreview);
+router.get("/impact", requireAuth, getImpactAnalysis);
 
 module.exports = router;

@@ -15,6 +15,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { generatePdfReport } from "../utils/generatePdfReport";
 import { isDemo, getCurrentUser } from "../demo/demoMode";
 import { demoActivities, demoScanResult } from "../demo/sampleData";
+import { apiFetch, decodeValidToken } from "../utils/api";
 
 const ScanReport = () => {
   const [loading, setLoading] = useState(false);
@@ -30,7 +31,8 @@ const ScanReport = () => {
   const demo = isDemo();
   const user = getCurrentUser();
   const token = demo ? null : localStorage.getItem('token');
-  const userId = user?.userId;
+  const decodedToken = demo ? null : decodeValidToken(token);
+  const userId = demo ? user?.userId : decodedToken?.userId || user?.userId;
 
   useEffect(() => {
     if (demo) {
@@ -39,7 +41,7 @@ const ScanReport = () => {
     }
 
     if (userId) {
-      fetch(`${import.meta.env.VITE_API_URL}/api/dashboard/${userId}`)
+      apiFetch(`/api/dashboard/${userId}`)
         .then((res) => res.json())
         .then((data) => {
           setHistory(data.activities || []);
@@ -84,32 +86,34 @@ const ScanReport = () => {
     try {
       simulateScanProgress(); // Run in parallel
 
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/scan`, {
+      const res = await apiFetch('/api/scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           repoName: repo.name,
           repoOwner: repo.owner.login,
           cloneUrl: repo.clone_url,
-          userId,
         }),
       });
       const data = await res.json();
       setScanResult(data);
 
-      await fetch(`${import.meta.env.VITE_API_URL}/api/reports`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          userId,
-          repoName: repo.name,
-          report: data,
-          scannedAt: new Date().toISOString(),
-        }),
-      });
+      try {
+        await apiFetch('/api/reports', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            userId,
+            repoName: repo.name,
+            report: data,
+            scannedAt: new Date().toISOString(),
+          }),
+        });
+      } catch {
+        // Optional endpoint; scan result is already saved in /api/scan
+      }
     } catch (error) {
       console.error('❌ Scan failed:', error);
     } finally {

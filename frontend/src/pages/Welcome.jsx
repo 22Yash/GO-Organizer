@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { jwtDecode } from 'jwt-decode';
+import { clearAuthStorage, decodeValidToken } from '../utils/api';
 
 const Welcome = () => {
   const navigate = useNavigate();
@@ -10,42 +10,24 @@ const Welcome = () => {
     const savedToken = localStorage.getItem("token");
 
     if (tokenFromURL) {
-      // console.log("🔑 Token from URL:", tokenFromURL);
-
-      try {
+      const decoded = decodeValidToken(tokenFromURL);
+      if (decoded) {
         localStorage.setItem("token", tokenFromURL);
-        const decoded = jwtDecode(tokenFromURL);
-        // console.log("✅ Decoded User from token:", decoded);
-
-        if (decoded && typeof decoded === "object" && decoded.userId) {
-          localStorage.setItem("user", JSON.stringify(decoded));
-          // console.log("✅ User stored, redirecting to dashboard...");
-          navigate("/dashboard");
-        } else {
-          // console.error("❌ Invalid decoded user format:", decoded);
-          navigate("/");
-        }
-      } catch {
-        // console.error("❌ JWT decoding failed:", err);
+        localStorage.setItem("user", JSON.stringify(decoded));
+        navigate("/dashboard");
+      } else {
+        clearAuthStorage();
         navigate("/");
       }
-
     } else if (savedToken) {
-      console.log("📦 Token found in localStorage, trying to decode...");
-      try {
-        const decoded = jwtDecode(savedToken);
-        if (decoded && decoded.userId) {
-          navigate("/dashboard");
-        } else {
-          console.warn("⚠️ Invalid local user token, redirecting to /");
-          navigate("/");
-        }
-      } catch (err) {
-        console.error("❌ Decoding saved token failed:", err);
+      const decoded = decodeValidToken(savedToken);
+      if (decoded) {
+        navigate("/dashboard");
+      } else {
+        clearAuthStorage();
         navigate("/");
       }
     } else {
-      // console.log("🚫 No token found anywhere, going to home");
       navigate("/");
     }
   }, [navigate]);

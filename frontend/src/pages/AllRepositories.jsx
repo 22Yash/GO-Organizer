@@ -4,6 +4,7 @@ import { generatePdfReport } from '../utils/generatePdfReport';
 import { useNavigate } from 'react-router-dom';
 import { isDemo, getCurrentUser } from '../demo/demoMode';
 import { demoActivities } from '../demo/sampleData';
+import { apiFetch } from '../utils/api';
 
 const AllRepositories = () => {
   const [reports, setReports] = useState([]);
@@ -20,7 +21,7 @@ const AllRepositories = () => {
 
     const fetchReports = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/reports/user-repos/${userId}`);
+        const res = await apiFetch(`/api/reports/user-repos/${userId}`);
         const data = await res.json();
         setReports(data);
       } catch (error) {

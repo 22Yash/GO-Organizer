@@ -1,16 +1,12 @@
 const express = require("express");
 const router = express.Router();
 const axios = require("axios");
-const User = require("../modles/User"); // adjust path if needed
+const User = require("../modles/User");
+const { requireAuth } = require("../middleware/auth");
 
-router.get("/repos", async (req, res) => {
-  const token = req.headers.authorization?.split(" ")[1]; // "Bearer <token>"
-
-  if (!token) return res.status(401).json({ error: "No token provided" });
-
+router.get("/repos", requireAuth, async (req, res) => {
   try {
-    // You can use JWT decode or DB lookup based on your design
-    const user = await User.findOne({}); // or decode token to get userId
+    const user = await User.findById(req.userId);
 
     if (!user || !user.accessToken) {
       return res.status(404).json({ error: "User or access token not found" });

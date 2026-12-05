@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { jwtDecode } from "jwt-decode";
 import {
   Plus,
   Search,
@@ -13,6 +12,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { isDemo, exitDemo, getCurrentUser } from "../demo/demoMode";
 import { demoDashboard, demoRepos } from "../demo/sampleData";
+import { apiFetch, clearAuthStorage, decodeValidToken } from "../utils/api";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -25,19 +25,9 @@ const Dashboard = () => {
 
   const demo = isDemo();
   const token = demo ? null : localStorage.getItem("token");
-  let userId = null;
+  const decodedToken = demo ? null : decodeValidToken(token);
   const user = getCurrentUser();
-
-  if (!demo && token) {
-    try {
-      const decoded = jwtDecode(token);
-      userId = decoded.userId;
-    } catch {
-      userId = null;
-    }
-  } else if (demo) {
-    userId = user?.userId || "demo-user";
-  }
+  const userId = demo ? user?.userId || "demo-user" : decodedToken?.userId || null;
 
   const username = user?.githubUsername;
 
@@ -49,15 +39,14 @@ const Dashboard = () => {
     }
 
     if (!token || !userId) {
+      clearAuthStorage();
       navigate("/");
       return;
     }
 
     const fetchDashboardData = async () => {
       try {
-        const res = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/dashboard/${userId}`
-        );
+        const res = await apiFetch(`/api/dashboard/${userId}`);
         const data = await res.json();
         setDashboardData(data);
       } catch (err) {
@@ -94,14 +83,9 @@ const Dashboard = () => {
     }
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/github/repos`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
+      const res = await apiFetch("/api/github/repos");
       const data = await res.json();
-      setRepos(data.repos);
+      setRepos(data.repos || []);
       setShowDropdown(true);
     } catch (err) {
       console.error("Error fetching repos", err);

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { isDemo, getCurrentUser } from '../demo/demoMode';
 import { demoActivities } from '../demo/sampleData';
 import { generatePdfReport } from '../utils/generatePdfReport';
+import { apiFetch } from '../utils/api';
 
 const RepoReportsPage = () => {
   const [repos, setRepos] = useState([]);
@@ -19,7 +20,7 @@ const RepoReportsPage = () => {
 
     if (!userId) return;
 
-    fetch(`${import.meta.env.VITE_API_URL}/api/dashboard/${userId}`)
+    apiFetch(`/api/dashboard/${userId}`)
       .then(res => res.json())
       .then(data => setRepos(data.activities || []))
       .catch(err => console.error("Error loading repos:", err));

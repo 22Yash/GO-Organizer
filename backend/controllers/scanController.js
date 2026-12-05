@@ -7,22 +7,33 @@ const getUnusedImports = require('../controllers/unusedImportScanner');
 const { detectUnusedFiles } = require('../controllers/unusedFileScanner');
 const CleanupActivity = require('../modles/CleanupActivity');
 
-const startScan = async (req, res) => {
-  const { repoName, repoOwner, cloneUrl, userId } = req.body;
+const GITHUB_CLONE_URL_REGEX = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(\.git)?$/;
+const CLONE_TIMEOUT_MS = 60000;
 
-  if (!repoName || !cloneUrl || !userId) {
+const startScan = async (req, res) => {
+  const { repoName, cloneUrl } = req.body;
+  const userId = req.userId;
+
+  if (!repoName || !cloneUrl) {
     return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  if (!GITHUB_CLONE_URL_REGEX.test(cloneUrl)) {
+    return res.status(400).json({ error: "Invalid GitHub repository URL" });
   }
 
   console.log("🛠️ Received scan request for repo:", repoName);
   const tempDir = path.join(os.tmpdir(), `repo-scan-${Date.now()}`);
+  const abortController = new AbortController();
+  const cloneTimer = setTimeout(() => abortController.abort(), CLONE_TIMEOUT_MS);
 
   try {
     // ✅ Step 1: Prepare & Clone Repo
     await fs.ensureDir(tempDir);
-    const git = simpleGit();
+    const git = simpleGit({ abort: abortController.signal });
     console.log("📦 Cloning repo into:", tempDir);
-    await git.clone(cloneUrl, tempDir);
+    await git.clone(cloneUrl, tempDir, ['--depth', '1']);
+    clearTimeout(cloneTimer);
 
     // ✅ Step 2: Find Source Files
     const filePaths = await globby(['**/*.{js,jsx,ts,tsx}'], {
@@ -88,11 +99,7 @@ const startScan = async (req, res) => {
 
     console.log("✅ Scan report saved to DB");
 
-    // ✅ Step 7: Clean up temp folder
-    await fs.remove(tempDir);
-    console.log("🧽 Temp folder cleaned");
-
-    // ✅ Step 8: Return response
+    // ✅ Step 7: Return response
     res.status(200).json({
       message: "Scan complete",
       fileCount: filePaths.length,
@@ -103,8 +110,13 @@ const startScan = async (req, res) => {
 
   } catch (err) {
     console.error("❌ Scan error:", err);
-    await fs.remove(tempDir); // cleanup in case of error
     return res.status(500).json({ error: "Scan failed." });
+  } finally {
+    clearTimeout(cloneTimer);
+    await fs.remove(tempDir).catch((cleanupErr) => {
+      console.error("⚠️ Temp cleanup error:", cleanupErr);
+    });
+    console.log("🧽 Temp folder cleaned");
   }
 };
 

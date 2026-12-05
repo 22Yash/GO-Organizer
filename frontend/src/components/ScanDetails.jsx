@@ -5,6 +5,7 @@ import js from "react-syntax-highlighter/dist/esm/languages/hljs/javascript";
 import { docco } from "react-syntax-highlighter/dist/esm/styles/hljs";
 import { isDemo } from "../demo/demoMode";
 import { demoFilePreviews, demoScanResult } from "../demo/sampleData";
+import { apiFetch } from "../utils/api";
 
 SyntaxHighlighter.registerLanguage("javascript", js);
 
@@ -12,12 +13,14 @@ const ScanDetails = () => {
   const { state } = useLocation(); // expecting { files: [...], repoName: 'xyz' }
   const [selectedFile, setSelectedFile] = useState(null);
   const [fileContent, setFileContent] = useState("");
+  const [previewError, setPreviewError] = useState("");
   const [impact, setImpact] = useState([]);
 
   const demo = isDemo();
 
   const handleSelectFile = async (filePath) => {
     setSelectedFile(filePath);
+    setPreviewError("");
 
     if (demo) {
       setFileContent(
@@ -29,15 +32,22 @@ const ScanDetails = () => {
     }
 
     try {
-      const previewRes = await fetch(`/api/file/preview?path=${encodeURIComponent(filePath)}`);
+      const previewRes = await apiFetch(`/api/file/preview?path=${encodeURIComponent(filePath)}`);
       const code = await previewRes.text();
       setFileContent(code);
 
-      const impactRes = await fetch(`/api/file/impact?file=${encodeURIComponent(filePath)}`);
-      const impactData = await impactRes.json();
-      setImpact(impactData.referencedBy || []);
+      try {
+        const impactRes = await apiFetch(`/api/file/impact?file=${encodeURIComponent(filePath)}`);
+        const impactData = await impactRes.json();
+        setImpact(impactData.referencedBy || []);
+      } catch {
+        setImpact([]);
+      }
     } catch (err) {
       console.error("Failed to load preview/impact", err);
+      setFileContent("");
+      setImpact([]);
+      setPreviewError("Preview unavailable");
     }
   };
 
@@ -71,9 +81,15 @@ const ScanDetails = () => {
               <h4 className="font-semibold text-gray-800 mb-2">
                 Code Preview: <span className="text-blue-600">{selectedFile.split("/").pop()}</span>
               </h4>
-              <SyntaxHighlighter language="javascript" style={docco} showLineNumbers>
-                {fileContent}
-              </SyntaxHighlighter>
+              {previewError ? (
+                <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded p-3">
+                  {previewError}
+                </p>
+              ) : (
+                <SyntaxHighlighter language="javascript" style={docco} showLineNumbers>
+                  {fileContent}
+                </SyntaxHighlighter>
+              )}
             </div>
 
             <div className="bg-white p-4 border rounded-lg">

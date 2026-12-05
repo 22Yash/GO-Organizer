@@ -80,13 +80,14 @@ root/
 ```bash
 cd backend
 npm install
-# Create .env file
+cp .env.example .env
+# Fill in the values in .env:
 PORT=5000
-MONGODB_URI=your_mongodb_uri
+MONGO_URI=your_mongodb_uri
 GITHUB_CLIENT_ID=your_client_id
 GITHUB_CLIENT_SECRET=your_client_secret
-GITHUB_REDIRECT_URI=https://go-organizer.onrender.com/api/auth/github/callback
-FRONTEND_URL=https://go-organizer.vercel.app
+GITHUB_REDIRECT_URI=http://localhost:5000/api/auth/github/callback
+FRONTEND_URL=http://localhost:5173
 JWT_SECRET=your_secret
 
 node server.js
@@ -97,6 +98,8 @@ node server.js
 ```bash
 cd frontend
 npm install
+cp .env.example .env
+# Set VITE_API_URL=http://localhost:5000 in .env
 npm run dev # for local testing
 npm run build # for production build
 ```
