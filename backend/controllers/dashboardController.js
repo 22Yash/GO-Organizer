@@ -1,4 +1,4 @@
-const CleanupActivity = require("../modles/CleanupActivity");
+const CleanupActivity = require("../models/CleanupActivity");
 
 const getDashboardSummary = async (req, res) => {
   const { userId } = req.params;

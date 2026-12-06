@@ -2,12 +2,11 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
-const path = require('path'); // ✅ required to serve static files
 const mongoose = require('mongoose');
 
 const connectDB = require("./config/db");
 const authRoutes = require('./routes/auth');
-const githubRoutes = require('./routes/gitub');
+const githubRoutes = require('./routes/github');
 const scanRoutes = require('./routes/scanRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const fileRoutes = require("./routes/file");
@@ -21,11 +20,6 @@ const app = express();
 app.use(cors({ origin: process.env.FRONTEND_URL, credentials: true }));
 app.use(cookieParser());
 app.use(express.json());
-
-// ✅ Serve loader.io verification file
-app.get('/loaderio-40c56fe35a275cbff4f14d3a7899da8c.txt', (req, res) => {
-  res.sendFile(path.join(__dirname, 'loaderio-40c56fe35a275cbff4f14d3a7899da8c.txt'));
-});
 
 // Health check route for UptimeRobot (keeps Render & MongoDB awake)
 app.get('/health', async (req, res) => {

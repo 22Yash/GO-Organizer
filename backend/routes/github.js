@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const axios = require("axios");
-const User = require("../modles/User");
+const User = require("../models/User");
 const { requireAuth } = require("../middleware/auth");
 
 router.get("/repos", requireAuth, async (req, res) => {

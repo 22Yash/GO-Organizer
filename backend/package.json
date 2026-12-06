@@ -22,8 +22,6 @@
     "glob": "^11.0.3",
     "globby": "^11.1.0",
     "jsonwebtoken": "^9.0.2",
-    "jspdf": "^3.0.1",
-    "jspdf-autotable": "^5.0.2",
     "mongoose": "^8.16.1",
     "simple-git": "^3.28.0"
   }

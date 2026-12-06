@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 const getUnusedImports = require('../controllers/unusedImportScanner');
 const { detectUnusedFiles } = require('../controllers/unusedFileScanner');
-const CleanupActivity = require('../modles/CleanupActivity');
+const CleanupActivity = require('../models/CleanupActivity');
 
 const GITHUB_CLONE_URL_REGEX = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(\.git)?$/;
 const CLONE_TIMEOUT_MS = 60000;
@@ -22,7 +22,7 @@ const startScan = async (req, res) => {
     return res.status(400).json({ error: "Invalid GitHub repository URL" });
   }
 
-  console.log("🛠️ Received scan request for repo:", repoName);
+  console.log(`Scan started: ${repoName}`);
   const tempDir = path.join(os.tmpdir(), `repo-scan-${Date.now()}`);
   const abortController = new AbortController();
   const cloneTimer = setTimeout(() => abortController.abort(), CLONE_TIMEOUT_MS);
@@ -31,7 +31,6 @@ const startScan = async (req, res) => {
     // ✅ Step 1: Prepare & Clone Repo
     await fs.ensureDir(tempDir);
     const git = simpleGit({ abort: abortController.signal });
-    console.log("📦 Cloning repo into:", tempDir);
     await git.clone(cloneUrl, tempDir, ['--depth', '1']);
     clearTimeout(cloneTimer);
 
@@ -53,16 +52,12 @@ const startScan = async (req, res) => {
       ],
     });
 
-    console.log(`🔍 Found ${filePaths.length} files to scan`);
-
     // ✅ Step 3: Detect Unused Imports
     const importStats = { skippedFiles: 0 };
     const unusedImportResults = await getUnusedImports(filePaths, tempDir, importStats);
-    console.log(`🧹 Found ${unusedImportResults.length} files with unused imports`);
 
     // ✅ Step 4: Detect Unused Files
     const unusedFiles = await detectUnusedFiles(tempDir);
-    console.log(`🗃️ Found ${unusedFiles.length} unused files`);
 
     // ✅ Step 5: Build Issue Report
     const issues = [];
@@ -87,8 +82,6 @@ const startScan = async (req, res) => {
       });
     });
 
-    console.log(`📋 Total issues detected: ${issues.length}`);
-
     // ✅ Step 6: Save to MongoDB
     await CleanupActivity.create({
       userId,
@@ -98,7 +91,7 @@ const startScan = async (req, res) => {
       issues,
     });
 
-    console.log("✅ Scan report saved to DB");
+    console.log(`Scan finished: ${repoName} (${issues.length} issues)`);
 
     // ✅ Step 7: Return response
     res.status(200).json({
@@ -118,7 +111,6 @@ const startScan = async (req, res) => {
     await fs.remove(tempDir).catch((cleanupErr) => {
       console.error("⚠️ Temp cleanup error:", cleanupErr);
     });
-    console.log("🧽 Temp folder cleaned");
   }
 };
 

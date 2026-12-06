@@ -1,11 +1,9 @@
 import React, { useEffect } from 'react'
 import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
 
-import "./App.css";
-
 import Welcome from './pages/Welcome';
-import LandingPage from './pages/Landing Page/LandingPage';
-import LoginPage from './pages/Login/LoginPage';
+import LandingPage from './pages/landing/LandingPage';
+import LoginPage from './pages/login/LoginPage';
 import Dashboard from './pages/Dashboard';
 import ScanReport from './pages/ScanReport';
 import RepoReportsPage from './pages/RepoReportsPage';

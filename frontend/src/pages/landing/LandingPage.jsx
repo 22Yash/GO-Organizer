@@ -26,8 +26,6 @@ const LandingPage = () => {
 
   const toggleTheme = () => {
     setIsDark(!isDark);
-    console.log(isDark);
-    
   };
 
   const scrollToSection = (sectionId) => {

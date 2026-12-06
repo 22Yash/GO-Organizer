@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import GitHubLoginButton from "../Github Button/GitHubLoginButton";
+import GitHubLoginButton from "../github-button/GitHubLoginButton";
 import { startDemo } from "../../demo/demoMode";
 import "./LoginPage.css";
 

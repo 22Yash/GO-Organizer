@@ -1,7 +1,7 @@
 // routes/reportRoutes.js
 const express = require('express');
 const router = express.Router();
-const CleanupActivity = require('../modles/CleanupActivity');
+const CleanupActivity = require('../models/CleanupActivity');
 const { requireAuth } = require('../middleware/auth');
 
 // Get all scanned repo reports for a specific user
