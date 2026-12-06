@@ -12,6 +12,7 @@ import RepoReportsPage from './pages/RepoReportsPage';
 import ScanDetails from './components/ScanDetails';
 import AllRepositories from './pages/AllRepositories';
 import DemoBanner from './components/common/DemoBanner';
+import ColdStartBanner from './components/common/ColdStartBanner';
 import { startDemo } from './demo/demoMode';
 
 function App() {
@@ -28,8 +29,9 @@ function App() {
 
   return (
     <>
-      <div className="h-full w-full">
+      <div className="h-full w-full overflow-x-hidden">
         <DemoBanner />
+        <ColdStartBanner />
         <Routes>
           <Route path="/" element={<LandingPage/>}/>
           <Route path="/login" element={<LoginPage/>}/>

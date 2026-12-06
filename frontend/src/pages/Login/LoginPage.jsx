@@ -106,26 +106,25 @@ const LoginPage = () => {
 
           {/* Features Banner */}
           <div className="mt-6 bg-white rounded-lg p-4 shadow-sm">
-            <div className="flex items-center justify-center gap-6 text-sm text-gray-500">
+            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-sm text-gray-500">
               <div className="flex items-center gap-1">
                 <span>⭐</span>
-                <span>No credit card required</span>
+                <span>Open source</span>
               </div>
               <div className="flex items-center gap-1">
                 <span>🔒</span>
-                <span>Secure GitHub OAuth</span>
+                <span>GitHub OAuth</span>
               </div>
               <div className="flex items-center gap-1">
-                <span>⚡</span>
-                <span>5 free repositories</span>
+                <span>📄</span>
+                <span>PDF &amp; JSON reports</span>
               </div>
             </div>
           </div>
 
           {/* Additional Info */}
           <p className="text-center text-sm text-gray-500 mt-6">
-            Our AI-powered tool finds and removes dead code, unused dependencies, and clutter from your repositories. 
-            Keep your codebase clean and maintainable.
+            GitHub Organizer scans your repositories for unused image assets and unused JS/TS imports, and generates downloadable cleanup reports.
           </p>
         </div>
       </main>

@@ -4,44 +4,44 @@ const FeaturesSection = () => {
   const features = [
     {
       icon: "🔍",
-      title: "Dead Code Detection",
-      description: "Advanced AST parsing to find unused functions, variables, and imports across your entire codebase.",
+      title: "Unused Import Detection",
+      description: "Babel AST scope analysis finds unused JavaScript and TypeScript imports while respecting JSX components and type imports.",
       bgColor: "bg-red-100 dark:bg-red-900/30",
       delay: "0s"
     },
     {
-      icon: "📦",
-      title: "Dependency Analysis",
-      description: "Identify unused npm packages, outdated dependencies, and potential security vulnerabilities.",
-      bgColor: "bg-yellow-100 dark:bg-yellow-900/30",
+      icon: "🎨",
+      title: "Unused Image & Asset Detection",
+      description: "Scans JS, TS, HTML, CSS, SCSS, JSON, and Markdown to flag unreferenced PNG, JPG, SVG, WebP, and icon files.",
+      bgColor: "bg-green-100 dark:bg-green-900/30",
       delay: "0.5s"
     },
     {
-      icon: "🎨",
-      title: "Asset Optimization",
-      description: "Find unused images, CSS files, and other assets that are bloating your repository.",
-      bgColor: "bg-green-100 dark:bg-green-900/30",
+      icon: "📊",
+      title: "Scan History Dashboard",
+      description: "Review scanned repositories, issue severities, and recent scan history saved per account.",
+      bgColor: "bg-indigo-100 dark:bg-indigo-900/30",
       delay: "1s"
     },
     {
-      icon: "🤖",
-      title: "Automated Cleanup",
-      description: "Safe, automated removal of unused code with backup and rollback capabilities.",
+      icon: "📄",
+      title: "PDF & JSON Reports",
+      description: "Export structured cleanup reports with severity breakdown using jsPDF or download raw JSON results.",
       bgColor: "bg-blue-100 dark:bg-blue-900/30",
       delay: "1.5s"
     },
     {
-      icon: "👥",
-      title: "Team Collaboration",
-      description: "Share cleanup reports with your team and collaborate on maintaining clean codebases.",
+      icon: "🔒",
+      title: "GitHub OAuth Integration",
+      description: "Sign in with GitHub to browse your repositories and run on-demand repository scans.",
       bgColor: "bg-purple-100 dark:bg-purple-900/30",
       delay: "2s"
     },
     {
-      icon: "📊",
-      title: "Detailed Reports",
-      description: "Comprehensive analytics and reports showing your cleanup progress and repository health.",
-      bgColor: "bg-indigo-100 dark:bg-indigo-900/30",
+      icon: "🧪",
+      title: "Login-Free Demo Mode",
+      description: "Try the full dashboard, simulated repository scan, and PDF export in one click without signing in.",
+      bgColor: "bg-yellow-100 dark:bg-yellow-900/30",
       delay: "2.5s"
     }
   ];
@@ -50,10 +50,10 @@ const FeaturesSection = () => {
     <section id="features" className="py-20 px-4 sm:px-6 lg:px-8 bg-gray-50 dark:bg-gray-800">
       <div className="max-w-7xl mx-auto">
         <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold mb-4">Powerful Features</h2>
-          <p className="text-xl text-gray-600 dark:text-gray-300">Everything you need to keep your codebase clean</p>
+          <h2 className="text-3xl md:text-4xl font-bold mb-4">Core Features</h2>
+          <p className="text-xl text-gray-600 dark:text-gray-300">Focused static analysis for cleaner repositories</p>
         </div>
-        
+
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
           {features.map((feature, index) => (
             <div key={index} className="bg-white dark:bg-gray-900 p-8 rounded-xl shadow-lg hover:shadow-xl transition-shadow animate-float" style={{animationDelay: feature.delay}}>

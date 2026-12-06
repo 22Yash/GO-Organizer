@@ -135,16 +135,24 @@ export const generatePdfReport = ({ repoName, scanType, issuesFound, issues, cre
 
     doc.setFont(undefined, "bold");
     doc.setFontSize(9);
-    doc.text("BY PRIORITY", 155, yPos + 25);
+    doc.text("BY PRIORITY", 155, yPos + 23);
 
     doc.setFontSize(8);
     doc.setFont(undefined, "normal");
+    let rightY = yPos + 28;
+    if (stats.severity.critical > 0) {
+      doc.setTextColor(...colors.danger);
+      doc.text(`Critical: ${stats.severity.critical}`, 155, rightY);
+      rightY += 4;
+    }
     doc.setTextColor(...colors.danger);
-    doc.text(`High: ${stats.severity.high}`, 155, yPos + 30);
+    doc.text(`High: ${stats.severity.high}`, 155, rightY);
+    rightY += 4;
     doc.setTextColor(...colors.warning);
-    doc.text(`Medium: ${stats.severity.medium}`, 155, yPos + 34);
+    doc.text(`Medium: ${stats.severity.medium}`, 155, rightY);
+    rightY += 4;
     doc.setTextColor(...colors.success);
-    doc.text(`Low: ${stats.severity.low}`, 155, yPos + 38);
+    doc.text(`Low: ${stats.severity.low}`, 155, rightY);
   }
 
   yPos += 60;
@@ -198,7 +206,7 @@ export const generatePdfReport = ({ repoName, scanType, issuesFound, issues, cre
         if (data.column.index === 1) {
           const val = data.cell.text[0];
           data.cell.styles.textColor =
-            val === 'High' ? colors.danger :
+            val === 'Critical' || val === 'High' ? colors.danger :
             val === 'Medium' ? colors.warning :
             colors.success;
           data.cell.styles.fontStyle = 'bold';
@@ -227,30 +235,45 @@ function getStatusInfo(issuesFound) {
   return { color: [211, 47, 47], text: 'Critical' };
 }
 
+function normalizeSeverity(rawSeverity) {
+  if (typeof rawSeverity !== "string") return "Low";
+  const normalized = rawSeverity.trim().toLowerCase();
+  if (normalized === "critical") return "Critical";
+  if (normalized === "high") return "High";
+  if (normalized === "medium") return "Medium";
+  return "Low";
+}
+
 function analyzeIssue(issue) {
-  const str = typeof issue === "string" ? issue : JSON.stringify(issue).toLowerCase();
-  let category = 'General';
-  if (str.includes("security")) category = "Security";
-  else if (str.includes("file") || str.includes("unused")) category = "Files";
-  else if (str.includes("dependency")) category = "Dependencies";
+  if (typeof issue === "string") {
+    return {
+      category: "Files",
+      severity: "Medium",
+      description: issue.length > 60 ? issue.substring(0, 57) + "..." : issue,
+      action: "Clean up",
+    };
+  }
 
-  let severity = "Low";
-  if (str.includes("critical") || str.includes("vulnerability")) severity = "High";
-  else if (str.includes("deprecated") || str.includes("warning")) severity = "Medium";
+  const category = issue?.type || "General";
+  const severity = normalizeSeverity(issue?.severity);
 
-  let description = issue.description || issue.message || issue.file || 'Code issue detected';
+  let description = issue?.description || issue?.message || issue?.file || 'Code issue detected';
   if (description.length > 60) description = description.substring(0, 57) + '...';
 
   let action = "Review and fix";
-  if (severity === "High") action = "Fix immediately";
+  if (severity === "Critical" || severity === "High") action = "Fix immediately";
   else if (severity === "Medium") action = "Schedule fix";
-  else if (category === "Files") action = "Clean up";
+  else if (category === "Unused Import") action = "Remove import";
+  else if (category === "Unused File" || category === "Files") action = "Clean up";
 
   return { category, severity, description, action };
 }
 
 function getDetailedStatistics(issues) {
-  const stats = { categories: {}, severity: { high: 0, medium: 0, low: 0 } };
+  const stats = {
+    categories: {},
+    severity: { critical: 0, high: 0, medium: 0, low: 0 },
+  };
   issues.forEach((issue) => {
     const { category, severity } = analyzeIssue(issue);
     stats.categories[category] = (stats.categories[category] || 0) + 1;
@@ -263,11 +286,11 @@ function addRecommendationsSection(doc, issues, yPos, colors) {
   const stats = getDetailedStatistics(issues);
   const recommendations = [];
 
-  if (stats.severity.high > 0)
+  if (stats.severity.critical > 0 || stats.severity.high > 0)
     recommendations.push("Fix critical and high priority issues first.");
-  if (stats.categories["Dependencies"])
-    recommendations.push("Update outdated or vulnerable dependencies.");
-  if (stats.categories["Files"])
+  if (stats.categories["Unused Import"])
+    recommendations.push("Remove unused imports to keep modules clean.");
+  if (stats.categories["Unused File"] || stats.categories["Files"])
     recommendations.push("Remove unused files to reduce clutter.");
   if (issues.length > 10)
     recommendations.push("Introduce automated quality checks.");

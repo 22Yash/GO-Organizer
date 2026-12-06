@@ -3,7 +3,7 @@
 ![GitHub License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Vercel](https://vercel.com/button)
 
-> A full-stack web application that helps developers identify and clean up unused files, imports, and potential issues in their GitHub repositories.
+> A full-stack web application that helps developers identify unused image/asset files and unused JavaScript/TypeScript imports in their GitHub repositories.
 
 ## 📊 Live Demo
 
@@ -49,10 +49,10 @@ This project helped me solidify:
 
 ## 🤝 Features
 
-* ✉ GitHub Login with OAuth
-* 🔎 Full repo scan on unused files/imports
+* ✉ GitHub Login with OAuth & login-free Demo Mode
+* 🔎 Repository scan for unused JS/TS imports and unused image/asset files
 * 🔧 Scan history and analytics dashboard
-* 📄 PDF report generation for each scan
+* 📄 Client-side PDF and JSON report export for each scan
 * 🌐 Deployed on Vercel (frontend) and Render (backend)
 
 ---
@@ -151,9 +151,9 @@ npm run build # for production build
 
 ## ⚠ Known Limitations
 
-* Only scanning unused files/imports (assets/duplication are planned)
-* GitHub OAuth redirect delays on free hosting
-* No GitHub rate limit handling
+* Only scans unused JS/TS imports and unused image/asset files (npm dependency auditing, code-file dead-code removal, and security scanning are not implemented)
+* GitHub OAuth and API requests can have cold-start delays on Render free hosting
+* No automatic pull-request or file-deletion cleanup actions (reports only)
 
 ---
 
