@@ -56,7 +56,8 @@ const startScan = async (req, res) => {
     console.log(`🔍 Found ${filePaths.length} files to scan`);
 
     // ✅ Step 3: Detect Unused Imports
-    const unusedImportResults = await getUnusedImports(filePaths, tempDir);
+    const importStats = { skippedFiles: 0 };
+    const unusedImportResults = await getUnusedImports(filePaths, tempDir, importStats);
     console.log(`🧹 Found ${unusedImportResults.length} files with unused imports`);
 
     // ✅ Step 4: Detect Unused Files
@@ -66,15 +67,15 @@ const startScan = async (req, res) => {
     // ✅ Step 5: Build Issue Report
     const issues = [];
 
-    unusedImportResults.forEach(item => {
-      if (item.imports.length > 0) {
+    unusedImportResults.forEach((item) => {
+      item.unusedImports.forEach((name) => {
         issues.push({
           file: item.file,
           type: "Unused Import",
           severity: "Low",
-          description: `${item.imports.join(', ')} not used in file.`,
+          description: `"${name}" is imported but never used.`,
         });
-      }
+      });
     });
 
     unusedFiles.forEach(filePath => {
@@ -103,6 +104,7 @@ const startScan = async (req, res) => {
     res.status(200).json({
       message: "Scan complete",
       fileCount: filePaths.length,
+      skippedFiles: importStats.skippedFiles,
       unusedImports: unusedImportResults,
       unusedFiles,
       issues,

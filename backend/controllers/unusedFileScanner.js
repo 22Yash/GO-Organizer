@@ -1,61 +1,209 @@
-const path = require('path');
-const fs = require('fs-extra');
-const globby = require('globby');
+const path = require("path");
+const fs = require("fs-extra");
+const globby = require("globby");
 
-const referenceRegex = /(?:import\s+.*?['"](.+?\.(png|jpg|jpeg|svg|gif|webp|ico))['"])|(?:require\(['"](.+?\.(png|jpg|jpeg|svg|gif|webp|ico))['"]\))|(?:url\(['"]?(.+?\.(png|jpg|jpeg|svg|gif|webp|ico))['"]?\))|(?:src=['"](.+?\.(png|jpg|jpeg|svg|gif|webp|ico))['"])/g;
+const ASSET_EXT_PATTERN = "(?:png|jpe?g|svg|gif|webp|ico|avif)";
 
-// Optional ignore patterns (common false positives)
-const ignorePatterns = ['favicon', 'logo192', 'logo512', 'android-chrome', 'apple-touch'];
+const ignorePatterns = [
+  "favicon",
+  "logo192",
+  "logo512",
+  "android-chrome",
+  "apple-touch",
+];
 
-const detectUnusedFiles = async (repoPath) => {
-  const usedFiles = new Set();
+const SOURCE_IGNORES = [
+  "node_modules/**",
+  "dist/**",
+  "build/**",
+  ".next/**",
+  "out/**",
+  "coverage/**",
+];
 
-  // Step 1: Collect all code files to scan for references
-  const codeFiles = await globby(['**/*.{js,jsx,ts,tsx,html,css}'], {
-    cwd: repoPath,
-    gitignore: true,
-    ignore: ['node_modules/**', 'dist/**', 'build/**', '.next/**', 'out/**'],
-  });
+const REGEX_IMPORT = /import\s+(?:[^'"]+?\s+from\s+)?['"]([^'"\n]+)['"]/g;
+const REGEX_DYNAMIC_IMPORT = /import\(\s*['"]([^'"\n]+)['"]\s*\)/g;
+const REGEX_REQUIRE = /require\(\s*['"]([^'"\n]+)['"]\s*\)/g;
+const REGEX_CSS_URL = /url\(\s*['"]?([^'"()\s]+)['"]?\s*\)/gi;
+const REGEX_SRC_HREF = /\b(?:src|href)\s*=\s*['"]([^'"\n]+)['"]/gi;
+const REGEX_SRCSET = /\bsrcset\s*=\s*['"]([^'"\n]+)['"]/gi;
+const REGEX_IMAGE_SET = /image-set\(\s*([^)]+)\)/gi;
+const REGEX_QUOTED_ASSET = new RegExp(
+  `['"]([^'"\\n]+\\.${ASSET_EXT_PATTERN}(?:[?#][^'"\\n]*)?)['"]`,
+  "gi"
+);
+const REGEX_TEMPLATE_ASSET = new RegExp(
+  "`([^`\\n]*?)\\$\\{[^}]+\\}[^`\\n]*?\\." +
+    ASSET_EXT_PATTERN +
+    "(?:[?#][^`\\n]*)?`",
+  "gi"
+);
 
-  // Step 2: Extract all file references
-  for (const file of codeFiles) {
-    const fullPath = path.join(repoPath, file);
-    try {
-      const content = await fs.readFile(fullPath, 'utf8');
-      const matches = [...content.matchAll(referenceRegex)];
+const toPosix = (p) => p.replace(/\\/g, "/");
 
-      for (const match of matches) {
-        const matchedPath = match[1] || match[2] || match[3] || match[4] || match[5];
-        if (matchedPath) {
-          const normalized = path.normalize(matchedPath).replace(/^(\.\/|\/)/, '').replace(/\\/g, '/');
-          usedFiles.add(normalized);
-        }
-      }
-    } catch (err) {
-      console.warn(`⚠️ Could not read file: ${file}`);
-    }
+const stripQueryAndHash = (ref) => ref.split(/[?#]/)[0].trim();
+
+const isExternalOrData = (ref) =>
+  /^(?:https?:|data:|blob:|mailto:|tel:|\/\/)/i.test(ref);
+
+const resolveReferencePaths = (sourceFile, rawRef) => {
+  const cleaned = toPosix(stripQueryAndHash(rawRef));
+  if (!cleaned || isExternalOrData(cleaned)) return [];
+
+  if (cleaned.startsWith("./") || cleaned.startsWith("../")) {
+    const dir = path.posix.dirname(toPosix(sourceFile));
+    const resolved = path.posix.normalize(path.posix.join(dir, cleaned));
+    if (resolved.startsWith("../") || resolved === "..") return [];
+    return [resolved.replace(/^\.\//, "")];
   }
 
-  // Step 3: List all asset/image files in the project
-  const assetFiles = await globby(['**/*.{png,jpg,jpeg,svg,gif,webp,ico}'], {
-    cwd: repoPath,
-    gitignore: true,
-    ignore: ['node_modules/**', 'dist/**', 'build/**', '.next/**', 'out/**'],
-  });
+  if (cleaned.startsWith("/")) {
+    const trimmed = cleaned.replace(/^\/+/, "");
+    if (!trimmed) return [];
+    return [trimmed, `public/${trimmed}`];
+  }
 
-  const unusedFiles = [];
+  const candidates = [cleaned];
+  if (cleaned.startsWith("@/") || cleaned.startsWith("~/")) {
+    candidates.push(cleaned.slice(2));
+  }
+  return candidates;
+};
 
-  for (const file of assetFiles) {
-    const normalizedFile = file.replace(/\\/g, '/');
+const resolveFolderPrefixes = (sourceFile, rawPrefix) => {
+  const cleaned = toPosix(rawPrefix).trim();
+  if (!cleaned || isExternalOrData(cleaned)) return [];
 
-    // Skip known files (like favicons)
-    if (ignorePatterns.some((pattern) => normalizedFile.toLowerCase().includes(pattern))) {
+  const lastSlash = cleaned.lastIndexOf("/");
+  if (lastSlash === -1) return [];
+  const folderPart = cleaned.slice(0, lastSlash);
+  if (!folderPart) return [];
+
+  if (folderPart.startsWith("./") || folderPart.startsWith("../")) {
+    const dir = path.posix.dirname(toPosix(sourceFile));
+    const resolved = path.posix.normalize(path.posix.join(dir, folderPart));
+    if (!resolved || resolved === "." || resolved.startsWith("..")) return [];
+    return [resolved.replace(/^\.\//, "").replace(/\/+$/, "")];
+  }
+
+  if (folderPart.startsWith("/")) {
+    const trimmed = folderPart.replace(/^\/+/, "").replace(/\/+$/, "");
+    if (!trimmed) return [];
+    return [trimmed, `public/${trimmed}`];
+  }
+
+  const normalized = folderPart.replace(/\/+$/, "");
+  const candidates = [normalized];
+  if (normalized.startsWith("@/") || normalized.startsWith("~/")) {
+    candidates.push(normalized.slice(2));
+  }
+  return candidates;
+};
+
+const extractMatches = (content, regex) => {
+  const values = [];
+  for (const match of content.matchAll(regex)) {
+    const captured = match.slice(1).find((group) => group !== undefined);
+    if (captured) values.push(captured);
+  }
+  return values;
+};
+
+const detectUnusedFiles = async (repoPath) => {
+  const resolvedReferences = new Set();
+  const dynamicFolderPrefixes = new Set();
+
+  const codeFiles = await globby(
+    ["**/*.{js,jsx,ts,tsx,html,css,scss,json,md}"],
+    {
+      cwd: repoPath,
+      gitignore: true,
+      ignore: SOURCE_IGNORES,
+    }
+  );
+
+  for (const file of codeFiles) {
+    const sourcePosix = toPosix(file);
+    const fullPath = path.join(repoPath, file);
+    let content;
+    try {
+      content = await fs.readFile(fullPath, "utf8");
+    } catch {
       continue;
     }
 
-    // Compare against used file references
-    const isUsed = [...usedFiles].some((used) => normalizedFile.endsWith(used) || normalizedFile.includes(used));
-    if (!isUsed) {
+    const rawRefs = [
+      ...extractMatches(content, REGEX_IMPORT),
+      ...extractMatches(content, REGEX_DYNAMIC_IMPORT),
+      ...extractMatches(content, REGEX_REQUIRE),
+      ...extractMatches(content, REGEX_CSS_URL),
+      ...extractMatches(content, REGEX_SRC_HREF),
+      ...extractMatches(content, REGEX_QUOTED_ASSET),
+    ];
+
+    for (const srcsetVal of extractMatches(content, REGEX_SRCSET)) {
+      for (const part of srcsetVal.split(",")) {
+        const urlToken = part.trim().split(/\s+/)[0];
+        if (urlToken) rawRefs.push(urlToken);
+      }
+    }
+
+    for (const imageSetBody of extractMatches(content, REGEX_IMAGE_SET)) {
+      for (const quoted of extractMatches(imageSetBody, /['"]([^'"\n]+)['"]/g)) {
+        rawRefs.push(quoted);
+      }
+    }
+
+    for (const rawRef of rawRefs) {
+      for (const resolved of resolveReferencePaths(sourcePosix, rawRef)) {
+        resolvedReferences.add(resolved);
+      }
+    }
+
+    for (const prefix of extractMatches(content, REGEX_TEMPLATE_ASSET)) {
+      for (const folder of resolveFolderPrefixes(sourcePosix, prefix)) {
+        dynamicFolderPrefixes.add(folder);
+      }
+    }
+  }
+
+  const assetFiles = await globby(
+    ["**/*.{png,jpg,jpeg,svg,gif,webp,ico,avif}"],
+    {
+      cwd: repoPath,
+      gitignore: true,
+      ignore: SOURCE_IGNORES,
+    }
+  );
+
+  const unusedFiles = [];
+  const refsArray = [...resolvedReferences];
+  const foldersArray = [...dynamicFolderPrefixes];
+
+  for (const file of assetFiles) {
+    const normalizedFile = toPosix(file);
+
+    if (
+      ignorePatterns.some((pattern) =>
+        normalizedFile.toLowerCase().includes(pattern)
+      )
+    ) {
+      continue;
+    }
+
+    const matchesExactOrSegment = refsArray.some(
+      (ref) => normalizedFile === ref || normalizedFile.endsWith(`/${ref}`)
+    );
+
+    const assetDir = path.posix.dirname(normalizedFile);
+    const matchesDynamicFolder = foldersArray.some(
+      (folder) =>
+        assetDir === folder ||
+        assetDir.startsWith(`${folder}/`) ||
+        assetDir.endsWith(`/${folder}`)
+    );
+
+    if (!matchesExactOrSegment && !matchesDynamicFolder) {
       unusedFiles.push(normalizedFile);
     }
   }

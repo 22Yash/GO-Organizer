@@ -28,6 +28,7 @@ export const demoRepos = [
 export const demoScanResult = {
   message: "Scan complete",
   fileCount: 38,
+  skippedFiles: 0,
   unusedImports: [
     {
       file: "src/components/Navbar.jsx",
@@ -43,7 +44,7 @@ export const demoScanResult = {
     },
     {
       file: "src/utils/cartHelpers.js",
-      unusedImports: ["TAX_RATE", "DISCOUNT_CODES"],
+      unusedImports: ["TAX_RATE"],
     },
   ],
   unusedFiles: [
@@ -57,25 +58,31 @@ export const demoScanResult = {
       file: "src/components/Navbar.jsx",
       type: "Unused Import",
       severity: "Low",
-      description: "useEffect, Search not used in file.",
+      description: '"useEffect" is imported but never used.',
+    },
+    {
+      file: "src/components/Navbar.jsx",
+      type: "Unused Import",
+      severity: "Low",
+      description: '"Search" is imported but never used.',
     },
     {
       file: "src/pages/ProductList.jsx",
       type: "Unused Import",
       severity: "Low",
-      description: "useMemo not used in file.",
+      description: '"useMemo" is imported but never used.',
     },
     {
       file: "src/pages/Checkout.jsx",
       type: "Unused Import",
       severity: "Low",
-      description: "formatDate not used in file.",
+      description: '"formatDate" is imported but never used.',
     },
     {
       file: "src/utils/cartHelpers.js",
       type: "Unused Import",
       severity: "Low",
-      description: "TAX_RATE, DISCOUNT_CODES not used in file.",
+      description: '"TAX_RATE" is imported but never used.',
     },
     {
       file: "src/assets/legacy-hero-banner.png",
@@ -110,7 +117,7 @@ export const demoActivities = [
     userId: "demo-user",
     repoName: "react-commerce-ui",
     scanType: "Full Scan",
-    issuesFound: 8,
+    issuesFound: demoScanResult.issues.length,
     issues: demoScanResult.issues,
     createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
   },
@@ -125,7 +132,7 @@ export const demoActivities = [
         file: "src/components/ChartCard.jsx",
         type: "Unused Import",
         severity: "Low",
-        description: "Tooltip not used in file.",
+        description: '"Tooltip" is imported but never used.',
       },
       {
         file: "src/assets/old-cover.png",
@@ -153,7 +160,7 @@ export const demoActivities = [
         file: "src/hooks/useBoardFilter.js",
         type: "Unused Import",
         severity: "Low",
-        description: "useCallback not used in file.",
+        description: '"useCallback" is imported but never used.',
       },
     ],
     createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
