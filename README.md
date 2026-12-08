@@ -1,12 +1,12 @@
 # GitHub Organizer
 
-A full-stack web application that scans GitHub repositories to find unused image assets and unused JavaScript/TypeScript imports, with downloadable PDF reports.
+A full-stack web application that scans GitHub repositories to find unused image assets and unused JavaScript/TypeScript imports, with downloadable PDF reports. Deployed on AWS EC2 behind NGINX with HTTPS.
 
 ## Live Demo
 
-* **Interactive Demo (no login needed):** [https://go-organizer.vercel.app/?demo=1](https://go-organizer.vercel.app/?demo=1)
-* **Frontend (Vercel):** [https://go-organizer.vercel.app](https://go-organizer.vercel.app)
-* **Backend (Render):** [https://go-organizer.onrender.com](https://go-organizer.onrender.com)
+* **Live app:** [https://yash-organizer.duckdns.org](https://yash-organizer.duckdns.org)
+* **Interactive Demo (no login needed):** [https://yash-organizer.duckdns.org/?demo=1](https://yash-organizer.duckdns.org/?demo=1)
+* **Health check:** [https://yash-organizer.duckdns.org/health](https://yash-organizer.duckdns.org/health)
 
 ## Screenshots
 
@@ -21,6 +21,7 @@ A full-stack web application that scans GitHub repositories to find unused image
 * **Unused JS/TS Import Scanner:** Uses Babel AST scope bindings (`@babel/parser` + `@babel/traverse`) across `.js`, `.jsx`, `.ts`, and `.tsx` files while respecting JSX components, TypeScript `import type`/type positions, and side-effect imports.
 * **Unused Image & Asset Scanner:** Searches `.js`, `.jsx`, `.ts`, `.tsx`, `.html`, `.css`, `.scss`, `.json`, and `.md` sources to flag unreferenced `.png`, `.jpg`, `.jpeg`, `.svg`, `.gif`, `.webp`, `.ico`, and `.avif` files.
 * **Client-Side PDF & JSON Export:** Generates structured PDF cleanup reports (`jsPDF` + `jspdf-autotable`) and raw JSON downloads directly in the browser.
+* **Health Endpoint:** `GET /health` reports API status and pings MongoDB, so uptime monitoring detects database problems as well as server problems.
 
 ## Tech Stack
 
@@ -44,6 +45,27 @@ A full-stack web application that scans GitHub repositories to find unused image
 * `globby` `^11.1.0`, `glob` `^11.0.3`, & `fs-extra` `^11.3.0`
 * `cors` `^2.8.5`, `cookie-parser` `^1.4.7`, & `dotenv` `^16.6.1`
 
+### Infrastructure
+* **AWS EC2** (Ubuntu, `t3.micro`) with an Elastic IP
+* **NGINX** as web server and reverse proxy
+* **PM2** for process management and restart on boot
+* **Let's Encrypt (Certbot)** for HTTPS with automatic renewal
+* **MongoDB Atlas** for the database
+* **UptimeRobot** for uptime monitoring on `/health`
+
+## Architecture
+
+```text
+Browser --HTTPS--> NGINX (ports 80/443, EC2)
+                     |-- /          -> React build (static files in /var/www/organizer)
+                     |-- /api/*     -> Express on 127.0.0.1:5000 (PM2)
+                     |-- /health    -> Express health route
+                                         |-- MongoDB Atlas
+                                         |-- GitHub OAuth / GitHub API
+```
+
+The React app and the API are served from one domain, so API calls use relative `/api/...` paths and no CORS configuration is needed in production. Only NGINX is exposed to the internet; Express and the database are not.
+
 ## How It Works
 
 1. **OAuth:** The backend redirects to GitHub OAuth2, exchanges the authorization code for an access token, saves the user in MongoDB, and issues a 7-day JWT to the frontend.
@@ -59,6 +81,8 @@ A full-stack web application that scans GitHub repositories to find unused image
 In GitHub **Settings -> Developer settings -> OAuth Apps**, create an app with:
 * **Homepage URL:** `http://localhost:5173`
 * **Authorization callback URL:** `http://localhost:5000/api/auth/github/callback`
+
+A GitHub OAuth app accepts only one callback URL, so production uses a separate OAuth app (see Deployment).
 
 ### 2. Backend
 ```bash
@@ -89,7 +113,7 @@ cp .env.example .env
 ```
 
 Fill in `frontend/.env`:
-* `VITE_API_URL` — Backend URL (e.g. `http://localhost:5000`)
+* `VITE_API_URL` — Backend URL for local development (e.g. `http://localhost:5000`)
 
 Start the frontend:
 ```bash
@@ -102,13 +126,66 @@ npm run dev
 cd backend && npm test
 ```
 
+## Deployment (AWS EC2)
+
+The production site runs on a single Ubuntu EC2 instance.
+
+**Server setup**
+* Elastic IP attached; security group allows HTTP (80) and HTTPS (443) from anywhere and SSH (22) only from the maintainer's IP. App and database ports are not exposed.
+* A 2 GiB swap file lets the Vite build complete on a 1 GiB instance.
+* Express runs under PM2 (`organizer-api`) with `pm2 startup` and `pm2 save`, so it restarts after a crash or reboot. `pm2-logrotate` limits log size.
+* HTTPS certificates are issued by Let's Encrypt through Certbot and renew automatically. `unattended-upgrades` applies OS security patches.
+* MongoDB Atlas allows connections only from the server's IP.
+
+**Production configuration**
+* `backend/.env` uses the same variable names as local development, with production values:
+  * `FRONTEND_URL=https://yash-organizer.duckdns.org` (no trailing slash)
+  * `GITHUB_REDIRECT_URI=https://yash-organizer.duckdns.org/api/auth/github/callback`
+  * `PORT=5000`
+* `frontend/.env.production` sets `VITE_API_URL=` (empty), because the frontend already calls `/api/...` paths on the same origin.
+* A separate production GitHub OAuth app is used, with homepage `https://yash-organizer.duckdns.org` and the callback above.
+
+**NGINX (core of the config)**
+```nginx
+server {
+    server_name yash-organizer.duckdns.org;
+    root /var/www/organizer;
+    index index.html;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /health {
+        proxy_pass http://127.0.0.1:5000;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+**Releasing an update**
+1. Push to `main` from a development machine.
+2. On the server, run the deploy script, which runs `git pull --ff-only`, `npm ci --omit=dev` in `backend/`, `pm2 restart organizer-api --update-env`, `npm ci && npm run build` in `frontend/`, copies `dist/` to `/var/www/organizer`, and checks `/health`.
+
+**Operations**
+* UptimeRobot monitors `https://yash-organizer.duckdns.org/health` with email alerts.
+* An EC2 image (AMI) backup is taken after major changes, and recovery after `sudo reboot` has been tested.
+
 ## Known Limitations
 
 * **Private repositories are not supported yet:** `POST /api/scan` clones public GitHub `https://github.com/...` URLs without embedding user OAuth credentials in `git clone`.
 * **Scoped analysis:** Only JavaScript/TypeScript imports and image/SVG asset files are analysed; unused source files, unused npm dependencies, and security scanning are not implemented.
-* **Free hosting cold starts:** The deployed Render backend spins down when idle, so initial login or API requests can take up to ~50 seconds to wake up.
+* **Single-server deployment:** The app runs on one small EC2 instance with no load balancing or horizontal scaling, which is sized for a portfolio project.
 
 ## Security Notes
 
 * **JWT-protected routes:** `/api/github/repos`, `/api/scan`, `/api/dashboard/:userId`, `/api/reports/user-repos/:userId`, `/api/file/preview`, and `/api/file/impact` require a valid `Authorization: Bearer <token>` JWT verified by `backend/middleware/auth.js`. Routes scoped by `:userId` enforce ownership (`403 Forbidden` on mismatch), and `POST /api/scan` attributes scans strictly to `req.userId`.
 * **Scan URL & path restrictions:** `POST /api/scan` validates `cloneUrl` against `^https://github\.com/[\w.-]+/[\w.-]+(\.git)?$`, clones shallowly (`--depth 1`) with a 60-second abort timeout, and cleans up temp directories in `finally`. `fileController.js` resolves paths against `os.tmpdir()` `repo-scan-*` directories, rejecting `..`, external absolute paths, and escaping symlinks.
+* **Production hardening:** All traffic is served over HTTPS. Secrets live only in the server's `.env` (permissions `600`), never in Git. The database accepts connections only from the server's IP, SSH is limited to the maintainer's IP, and any secret that has been exposed is rotated.
